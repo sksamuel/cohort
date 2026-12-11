@@ -595,6 +595,13 @@ Send a GET request to `/cohort/heapdump` to retrieve a heap dump for all live ob
 
 The file returned is in the format used by [hprof](https://docs.oracle.com/javase/7/docs/technotes/samples/hprof.html).
 
+The dump is written to a temporary file in `java.io.tmpdir` and streamed from disk, so it does not need free heap
+but does need about as much free disk space as the live heap. The file is deleted once the response has been sent.
+Add `?live=false` to dump all objects, including unreachable ones, without forcing a full GC first.
+
+To write a dump from your own code, call `writeHeapDump()`, which returns the `Path` of the file. You own the file and
+must delete it.
+
 To enable, set `heapDump` to true inside the `Cohort` plugin configuration block:
 
 ```kotlin

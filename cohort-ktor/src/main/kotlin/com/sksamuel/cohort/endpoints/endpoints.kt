@@ -2,7 +2,7 @@ package com.sksamuel.cohort.endpoints
 
 import com.sksamuel.cohort.CohortConfigAttributeKey
 import com.sksamuel.cohort.gc.getGcInfo
-import com.sksamuel.cohort.heap.getHeapDump
+import com.sksamuel.cohort.heap.writeHeapDump
 import com.sksamuel.cohort.jvm.getJvmDetails
 import com.sksamuel.cohort.logging.LogInfo
 import com.sksamuel.cohort.memory.getMemoryInfo
@@ -13,15 +13,18 @@ import com.sksamuel.tabby.results.sequence
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
+import io.ktor.server.application.log
+import io.ktor.server.http.content.LocalPathContent
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.application
 import io.ktor.server.routing.get
 import io.ktor.server.routing.put
 import io.ktor.server.util.getOrFail
+import java.io.IOException
 import java.time.ZoneOffset
+import kotlin.io.path.deleteIfExists
 
 fun Route.cohort(configure: CohortConfiguration.() -> Unit = {}) {
 
@@ -30,11 +33,36 @@ fun Route.cohort(configure: CohortConfiguration.() -> Unit = {}) {
 
    if (config.heapDump) {
       get("${config.endpointPrefix}/heapdump") {
-         getHeapDump().fold(
-            // Without an explicit content type, an application with ContentNegotiation
-            // installed (Jackson, kotlinx.serialization, etc.) re-serializes the ByteArray
-            // as a Base64 JSON string, producing an unusable hprof. Send raw bytes.
-            { call.respondBytes(it, ContentType.Application.OctetStream, HttpStatusCode.OK) },
+         // ?live=false skips the forced full GC and dumps unreachable objects too.
+         val liveParam = call.request.queryParameters["live"]
+         val live = if (liveParam == null) true else liveParam.toBooleanStrictOrNull()
+         if (live == null) {
+            call.respondText("live must be true or false", ContentType.Text.Plain, HttpStatusCode.BadRequest)
+            return@get
+         }
+         // Stream the dump from disk. Reading it into a ByteArray needs as much free heap as
+         // the dump itself, so it threw OutOfMemoryError exactly when a dump is most wanted.
+         writeHeapDump(live).fold(
+            { path ->
+               try {
+                  // An explicit OctetStream content type stops ContentNegotiation (Jackson,
+                  // kotlinx.serialization, etc.) from touching the response; OutgoingContent
+                  // is always sent as is.
+                  call.respond(LocalPathContent(path, ContentType.Application.OctetStream))
+               } finally {
+                  // respond suspends until the engine has copied the whole file into the
+                  // response channel (BaseApplicationResponse.respondFromChannel), so the file
+                  // is no longer read once it returns. The ResponseSent hook fires at the
+                  // same point, so a hook would not delete any later.
+                  // Catch only IOException, the failure we expect and can live with (a leaked
+                  // temp file). Fatal errors such as OutOfMemoryError must propagate.
+                  try {
+                     path.deleteIfExists()
+                  } catch (e: IOException) {
+                     call.application.log.warn("Could not delete heap dump file $path", e)
+                  }
+               }
+            },
             { call.respondText(it.stackTraceToString(), ContentType.Text.Plain, HttpStatusCode.InternalServerError) },
          )
       }
