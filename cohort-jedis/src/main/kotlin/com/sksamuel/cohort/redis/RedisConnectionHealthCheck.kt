@@ -2,6 +2,7 @@ package com.sksamuel.cohort.redis
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -50,16 +51,9 @@ class RedisConnectionHealthCheck(
 
    override suspend fun check(): HealthCheckResult {
       return runInterruptible(Dispatchers.IO) {
-         try {
+         catching {
             command(jedis.connection)
-         } catch (c: CancellationException) {
-            // runInterruptible converts thread interrupts to CancellationException. Don't
-            // swallow it into a "Could not connect to Redis" result — let cancellation flow.
-            throw c
-         } catch (t: Throwable) {
-            // InterruptedException surfaces here for non-coroutine interrupt paths; re-arm
-            // the interrupt flag so the caller can observe it.
-            if (t is InterruptedException) Thread.currentThread().interrupt()
+         }.getOrElse { t ->
             HealthCheckResult.unhealthy("Could not connect to Redis", t)
          }
       }

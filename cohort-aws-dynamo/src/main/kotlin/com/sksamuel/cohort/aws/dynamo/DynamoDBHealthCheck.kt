@@ -4,6 +4,7 @@ import com.amazonaws.services.dynamodbv2.AmazonDynamoDB
 import com.amazonaws.services.dynamodbv2.AmazonDynamoDBClient
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
@@ -17,16 +18,19 @@ class DynamoDBHealthCheck(
 ) : HealthCheck {
 
    private fun <T> AmazonDynamoDB.use(f: (AmazonDynamoDB) -> T): Result<T> {
-      val result = runCatching { f(this) }
-      runCatching { this.shutdown() }
-      return result
+      // catching rethrows InterruptedException and fatal errors; shut down on those too.
+      return try {
+         catching { f(this@use) }
+      } finally {
+         catching { this@use.shutdown() }
+      }
    }
 
    override suspend fun check(): HealthCheckResult {
       // Catch errors from createClient() itself (AWS region/credential resolution can throw
       // synchronously on builder().build()). Previously such failures escaped runInterruptible
       // and propagated out of check() instead of producing an Unhealthy result.
-      return runCatching {
+      return catching {
          runInterruptible(Dispatchers.IO) {
             createClient().use {
                it.listTables(1)

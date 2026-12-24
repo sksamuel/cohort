@@ -2,6 +2,7 @@ package com.sksamuel.cohort.ldap
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.util.Hashtable
@@ -22,7 +23,7 @@ class LdapHealthCheck(
    override val name: String = "ldap",
 ) : HealthCheck {
 
-   override suspend fun check(): HealthCheckResult = runCatching {
+   override suspend fun check(): HealthCheckResult = catching {
 
       val table = Hashtable<String, String>()
       environment.forEach { (key, value) -> table[key] = value }

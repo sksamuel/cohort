@@ -2,6 +2,7 @@ package com.sksamuel.cohort.kafka
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.future.await
 import org.apache.kafka.clients.admin.Admin
@@ -17,7 +18,7 @@ class KafkaTopicHealthCheck(
 ) : HealthCheck {
 
    override suspend fun check(): HealthCheckResult {
-      return try {
+      return catching {
          val descriptions = admin.describeTopics(listOf(topic)).allTopicNames().toCompletionStage().await()
          val description = descriptions[topic]
          if (description == null) {
@@ -25,14 +26,11 @@ class KafkaTopicHealthCheck(
          } else {
             HealthCheckResult.healthy("Kafka topic $topic confirmed (${description.partitions().size} partitions)")
          }
-      } catch (e: UnknownTopicOrPartitionException) {
-         HealthCheckResult.unhealthy("Topic $topic does not exist on kafka cluster", e)
-      } catch (c: CancellationException) {
-         // Don't convert parent-scope cancellation (registry shutdown or checkTimeout) into
-         // a fake "could not query" failure — let it propagate.
-         throw c
-      } catch (t: Throwable) {
-         HealthCheckResult.unhealthy("Could not query kafka cluster for topic $topic", t)
+      }.getOrElse { t ->
+         if (t is UnknownTopicOrPartitionException)
+            HealthCheckResult.unhealthy("Topic $topic does not exist on kafka cluster", t)
+         else
+            HealthCheckResult.unhealthy("Could not query kafka cluster for topic $topic", t)
       }
    }
 }

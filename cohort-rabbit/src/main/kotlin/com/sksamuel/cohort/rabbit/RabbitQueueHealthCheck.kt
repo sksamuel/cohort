@@ -3,7 +3,7 @@ package com.sksamuel.cohort.rabbit
 import com.rabbitmq.client.ConnectionFactory
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
-import kotlinx.coroutines.CancellationException
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runInterruptible
@@ -25,21 +25,22 @@ class RabbitQueueHealthCheck(
    override suspend fun check(): HealthCheckResult {
       return try {
          withTimeout(5.seconds) {
-            runInterruptible(Dispatchers.IO) {
-               factory.newConnection().use { conn ->
-                  conn.createChannel().use { channel ->
-                     channel.queueDeclarePassive(queue)
-                     HealthCheckResult.healthy("Confirmed connection to RabbitMQ queue $queue")
+            // Inside withTimeout, so errors caused by the timeout's interrupt report as a timeout.
+            catching {
+               runInterruptible(Dispatchers.IO) {
+                  factory.newConnection().use { conn ->
+                     conn.createChannel().use { channel ->
+                        channel.queueDeclarePassive(queue)
+                        HealthCheckResult.healthy("Confirmed connection to RabbitMQ queue $queue")
+                     }
                   }
                }
+            }.getOrElse { t ->
+               HealthCheckResult.unhealthy("Could not connect to RabbitMQ, or queue does not exist $queue", t)
             }
          }
       } catch (t: TimeoutCancellationException) {
          HealthCheckResult.unhealthy("Could not connect to RabbitMQ queue $queue (timed out)", t)
-      } catch (c: CancellationException) {
-         throw c
-      } catch (t: Throwable) {
-         HealthCheckResult.unhealthy("Could not connect to RabbitMQ, or queue does not exist $queue", t)
       }
    }
 }

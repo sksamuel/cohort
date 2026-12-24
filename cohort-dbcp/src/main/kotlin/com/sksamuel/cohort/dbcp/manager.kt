@@ -2,19 +2,20 @@ package com.sksamuel.cohort.dbcp
 
 import com.sksamuel.cohort.db.DataSourceInfo
 import com.sksamuel.cohort.db.DataSourceManager
+import com.sksamuel.tabby.results.catching
 import org.apache.commons.dbcp2.BasicDataSource
 
 class ApacheDBCPDataSourceManager(private val ds: BasicDataSource) : DataSourceManager {
 
   override fun name(): String = ds.jmxName
 
-  override fun evict(): Result<Boolean> = runCatching {
+  override fun evict(): Result<Boolean> = catching {
     ds.evict()
     true
   }
 
   override fun info(): Result<DataSourceInfo> {
-    return runCatching {
+    return catching {
       DataSourceInfo(
         name = ds.jmxName,
         activeConnections = ds.numActive,

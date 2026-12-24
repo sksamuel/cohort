@@ -1,8 +1,9 @@
 package com.sksamuel.cohort.os
 
+import com.sksamuel.tabby.results.catching
 import java.lang.management.ManagementFactory
 
-fun getOperatingSystem(): Result<OperatingSystem> = runCatching {
+fun getOperatingSystem(): Result<OperatingSystem> = catching {
   OperatingSystem(
     ManagementFactory.getOperatingSystemMXBean().arch,
     ManagementFactory.getOperatingSystemMXBean().name,

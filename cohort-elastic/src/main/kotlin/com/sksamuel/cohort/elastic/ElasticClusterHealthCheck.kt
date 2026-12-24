@@ -2,6 +2,7 @@ package com.sksamuel.cohort.elastic
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import org.elasticsearch.action.admin.cluster.health.ClusterHealthRequest
@@ -22,7 +23,7 @@ class ElasticClusterHealthCheck(
 ) : HealthCheck {
 
   override suspend fun check(): HealthCheckResult {
-    return runCatching {
+    return catching {
 
       val health = runInterruptible(Dispatchers.IO) {
         client.cluster().health(ClusterHealthRequest(), RequestOptions.DEFAULT)
@@ -30,11 +31,11 @@ class ElasticClusterHealthCheck(
 
       // Treat `health.status` as a platform-nullable enum. The previous file-level
       // @Suppress("WHEN_ENUM_CAN_BE_NULL_IN_JAVA") silenced a real concern: a Java-returned
-      // null would crash `${status.name}` with NPE, get caught by the outer runCatching, and
+      // null would crash `${status.name}` with NPE, get caught by the outer catching, and
       // be reported as "Error connecting to elastic" — misleading, since the connection
       // succeeded. Handle null explicitly.
       val status: ClusterHealthStatus? = health.status
-      if (status == null) return@runCatching HealthCheckResult.unhealthy("Elastic cluster returned no status", null)
+      if (status == null) return@catching HealthCheckResult.unhealthy("Elastic cluster returned no status", null)
       val msg = "Elastic cluster is ${status.name}"
       when (status) {
         ClusterHealthStatus.RED -> HealthCheckResult.unhealthy(msg, null)

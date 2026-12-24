@@ -5,6 +5,7 @@ import com.amazonaws.services.sns.AmazonSNSClient
 import com.amazonaws.services.sns.model.ListTopicsResult
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.flatMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -23,15 +24,15 @@ class SNSHealthCheck(
       // try/finally to guarantee the client is closed even on cancellation.
       return try {
          runInterruptible(Dispatchers.IO) {
-            runCatching { client.listTopics() }
+            catching { client.listTopics() }
          }
       } finally {
-         runCatching { client.shutdown() }
+         catching { client.shutdown() }
       }
    }
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching { createClient() }
+      return catching { createClient() }
          .flatMap { use(it) }
          .fold(
             { HealthCheckResult.healthy("SNS access confirmed") },

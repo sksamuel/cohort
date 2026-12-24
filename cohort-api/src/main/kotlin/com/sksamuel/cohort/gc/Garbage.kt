@@ -1,8 +1,9 @@
 package com.sksamuel.cohort.gc
 
+import com.sksamuel.tabby.results.catching
 import java.lang.management.ManagementFactory
 
-fun getGcInfo(): Result<GCInfo> = runCatching {
+fun getGcInfo(): Result<GCInfo> = catching {
   GCInfo(
     ManagementFactory.getGarbageCollectorMXBeans().map {
       GarbageCollector(

@@ -5,6 +5,7 @@ import com.google.cloud.storage.Storage
 import com.google.cloud.storage.StorageOptions
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.flatMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -19,16 +20,20 @@ class GCSReadBucketHealthCheck(
 ) : HealthCheck {
 
    private suspend fun use(storage: Storage): Result<Bucket?> {
-      return runInterruptible(Dispatchers.IO) {
-         runCatching {
-            // returns null if the bucket does not exist; throws on permission/connectivity errors
-            storage.get(bucketName)
+      return try {
+         runInterruptible(Dispatchers.IO) {
+            catching {
+               // returns null if the bucket does not exist; throws on permission/connectivity errors
+               storage.get(bucketName)
+            }
          }
-      }.also { runCatching { storage.close() } }
+      } finally {
+         catching { storage.close() }
+      }
    }
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching { createClient() }
+      return catching { createClient() }
          .flatMap { use(it) }
          .fold(
             { bucket ->

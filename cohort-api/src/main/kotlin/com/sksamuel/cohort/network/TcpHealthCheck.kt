@@ -2,6 +2,7 @@ package com.sksamuel.cohort.network
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
@@ -19,7 +20,7 @@ class TcpHealthCheck(
 ) : HealthCheck {
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching {
+      return catching {
          withContext(Dispatchers.IO) {
             Socket().use { socket ->
                val start = System.currentTimeMillis()

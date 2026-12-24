@@ -2,6 +2,7 @@ package com.sksamuel.cohort.kafka
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import org.apache.kafka.clients.consumer.Consumer
 import kotlin.math.roundToLong
 
@@ -29,7 +30,7 @@ class KafkaConsumerTimeBetweenPollHealthCheck(
 
    override suspend fun check(): HealthCheckResult {
       return metric(metricName).map { metric ->
-         val rate = runCatching { metric.metricValue().toString().toDouble().roundToLong() }.getOrElse { 0L }
+         val rate = catching { metric.metricValue().toString().toDouble().roundToLong() }.getOrElse { 0L }
          val msg = "Kafka consumer time-between-poll-avg ${rate}ms [maxThreshold ${maxThreshold}ms]"
          return when {
             rate == 0L -> HealthCheckResult.healthy(msg)

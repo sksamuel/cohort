@@ -2,6 +2,7 @@ package com.sksamuel.cohort.system
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import java.nio.file.FileStore
 import java.nio.file.FileSystems
 import java.nio.file.Files
@@ -25,7 +26,7 @@ class DiskSpaceHealthCheck(
 ) : HealthCheck {
 
   override suspend fun check(): HealthCheckResult {
-    return try {
+    return catching {
       // Compare on the raw Double so values just below the threshold (e.g. 9.5% with a
       // 10.0% threshold) aren't rounded up and reported as healthy.
       val availablePercent = fileStore.usableSpace.toDouble() / fileStore.totalSpace.toDouble() * 100
@@ -34,7 +35,7 @@ class DiskSpaceHealthCheck(
         HealthCheckResult.unhealthy(msg, null)
       else
         HealthCheckResult.healthy(msg)
-    } catch (t: Throwable) {
+    }.getOrElse { t ->
       HealthCheckResult.unhealthy("Error querying disk space on ${fileStore.name()}", t)
     }
   }

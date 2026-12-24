@@ -9,6 +9,7 @@ import com.sksamuel.cohort.memory.getMemoryInfo
 import com.sksamuel.cohort.os.getOperatingSystem
 import com.sksamuel.cohort.system.getSysProps
 import com.sksamuel.cohort.threads.getThreadDump
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.sequence
 import io.netty.handler.codec.http.HttpResponseStatus
 import io.vertx.ext.web.Router
@@ -121,7 +122,7 @@ fun Router.cohort(cohort: CohortConfiguration) {
 
       router.get("${cohort.endpointPrefix}/logging")
          .handler { context ->
-            runCatching {
+            catching {
                val levels = manager.levels()
                val loggers = manager.loggers()
                LogInfo(levels, loggers)
