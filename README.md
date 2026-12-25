@@ -217,6 +217,10 @@ This table lists the available health checks and their uses.
 | `PeakThreadsHealthCheck`               | `cohort-core`       | Checks that the number of peak threads does not exceed a threshold.                                                                                                                                                                              |
 | `MongoConnectionHealthCheck`           | `cohort-mongo`      | Checks for connectivity to a Mongo instance.                                                                                                                                                                                                     |
 | `ProcessCpuHealthCheck`                | `cohort-core`       | Checks that the process cpu is below a threshold.                                                                                                                                                                                                |
+| `R2dbcConnectionHealthCheck`           | `cohort-r2dbc`      | Checks that a connection can be retrieved from an R2DBC `ConnectionFactory` (such as an r2dbc-pool `ConnectionPool`) and that the connection is valid. Can optionally execute a query.                                                           |
+| `R2dbcConnectionsHealthCheck`          | `cohort-r2dbc`      | Confirms that the number of connections in an R2DBC connection pool is equal or above a threshold. This is useful to ensure a required number of connections are open before accepting traffic.                                                  |
+| `R2dbcMinIdleHealthCheck`              | `cohort-r2dbc`      | Checks that the number of idle connections in an R2DBC connection pool is at least equal to a min value.                                                                                                                                         |
+| `R2dbcPendingAcquireHealthCheck`       | `cohort-r2dbc`      | Checks that the number of pending requests to acquire a connection from an R2DBC connection pool is below a threshold.                                                                                                                           |
 | `RabbitConnectionHealthCheck`          | `cohort-rabbit`     | Checks for connectivity to a RabbitMQ instance.                                                                                                                                                                                                  |
 | `RabbitQueueHealthCheck`               | `cohort-rabbit`     | Checks for connectivity to, and existence of, a RabbitMQ queue.                                                                                                                                                                                  |
 | `RedisClusterHealthCheck`              | `cohort-redis`      | Confirms that a connection can be opened to a Redis cluster using a Jedis client. Can optionally execute an arbitrary command.                                                                                                                   |
@@ -489,10 +493,11 @@ By passing one or more database pools to Cohort, you can see at runtime the curr
 a GET request to `/cohort/datasources` will return information such as idle connection count, max pool size, connection
 timeouts and so on.
 
-Cohort supports two connection pool libraries:
+Cohort supports three connection pool libraries:
 
 * Apache Commons DBCP - add module `com.sksamuel.cohort:cohort-dbcp`
 * HikariCP - add module `com.sksamuel.cohort:cohort-hikari`
+* R2DBC Pool - add module `com.sksamuel.cohort:cohort-r2dbc` and use `R2dbcPoolDataSourceManager(pool, "name")`
 
 To activate this feature, wrap your `DataSource` in an appropriate _DataSourceManager_ instance and pass through to the
 Cohort plugin.
