@@ -2,6 +2,7 @@ package com.sksamuel.cohort.redis
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -53,12 +54,9 @@ class RedisClusterHealthCheck(
 
    override suspend fun check(): HealthCheckResult {
       return runInterruptible(Dispatchers.IO) {
-         try {
+         catching {
             command(jedis)
-         } catch (c: CancellationException) {
-            throw c
-         } catch (t: Throwable) {
-            if (t is InterruptedException) Thread.currentThread().interrupt()
+         }.getOrElse { t ->
             HealthCheckResult.unhealthy("Could not connect to redis cluster", t)
          }
       }

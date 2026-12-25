@@ -1,11 +1,12 @@
 package com.sksamuel.cohort.memory
 
+import com.sksamuel.tabby.results.catching
 import java.lang.management.BufferPoolMXBean
 import java.lang.management.ManagementFactory
 import java.lang.management.MemoryPoolMXBean
 import java.lang.management.MemoryUsage as JavaMemoryUsage
 
-fun getMemoryInfo(): Result<MemoryInfo> = runCatching {
+fun getMemoryInfo(): Result<MemoryInfo> = catching {
   val memoryPools = ManagementFactory.getMemoryPoolMXBeans().map { it.toMemoryPool() }
   val bufferPools = ManagementFactory.getPlatformMXBeans(BufferPoolMXBean::class.java).map { it.toBufferPool() }
   MemoryInfo(memoryPools, bufferPools)
@@ -14,9 +15,9 @@ fun getMemoryInfo(): Result<MemoryInfo> = runCatching {
 private fun MemoryPoolMXBean.toMemoryPool(): MemoryPool = MemoryPool(
   name = name,
   type = type.name,
-  usage = runCatching { usage }.getOrNull()?.toMemoryUsage(),
-  peakUsage = runCatching { peakUsage }.getOrNull()?.toMemoryUsage(),
-  collectionUsage = runCatching { collectionUsage }.getOrNull()?.toMemoryUsage(),
+  usage = catching { usage }.getOrNull()?.toMemoryUsage(),
+  peakUsage = catching { peakUsage }.getOrNull()?.toMemoryUsage(),
+  collectionUsage = catching { collectionUsage }.getOrNull()?.toMemoryUsage(),
   memoryManagerNames = memoryManagerNames.toList(),
   valid = isValid,
 )

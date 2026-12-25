@@ -2,8 +2,8 @@ package com.sksamuel.cohort.lettuce
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import io.lettuce.core.cluster.api.StatefulRedisClusterConnection
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.future.await
 import kotlin.random.Random
 
@@ -41,14 +41,10 @@ class RedisClusterHealthCheck<K, V>(
    }
 
    override suspend fun check(): HealthCheckResult {
-      return try {
+      return catching {
          command(conn)
          HealthCheckResult.healthy("Redis command successful")
-      } catch (c: CancellationException) {
-         // Don't convert parent-scope cancellation (e.g. registry shutdown / checkTimeout) into
-         // a fake "Redis command failure". Let it propagate so structured concurrency works.
-         throw c
-      } catch (t: Throwable) {
+      }.getOrElse { t ->
          HealthCheckResult.unhealthy("Redis command failure", t)
       }
    }

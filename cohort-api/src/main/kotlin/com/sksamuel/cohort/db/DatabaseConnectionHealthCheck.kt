@@ -2,6 +2,7 @@ package com.sksamuel.cohort.db
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import javax.sql.DataSource
@@ -23,7 +24,7 @@ class DatabaseConnectionHealthCheck(
    override val name: String = "database_connection",
 ) : HealthCheck {
 
-   override suspend fun check(): HealthCheckResult = runCatching {
+   override suspend fun check(): HealthCheckResult = catching {
       runInterruptible(Dispatchers.IO) {
          ds.connection.use { conn ->
             // Connection.isValid(0) means "no timeout — wait indefinitely". A caller passing a

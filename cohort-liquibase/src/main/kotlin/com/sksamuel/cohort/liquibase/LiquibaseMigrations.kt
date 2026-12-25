@@ -2,6 +2,7 @@ package com.sksamuel.cohort.liquibase
 
 import com.sksamuel.cohort.db.DatabaseMigrationManager
 import com.sksamuel.cohort.db.Migration
+import com.sksamuel.tabby.results.catching
 import liquibase.Liquibase
 import liquibase.changelog.StandardChangeLogHistoryService
 import liquibase.database.DatabaseFactory
@@ -15,7 +16,7 @@ class LiquibaseMigrations(
    private val changelogFile: String,
 ) : DatabaseMigrationManager {
 
-   override fun migrations(): Result<List<Migration>> = runCatching {
+   override fun migrations(): Result<List<Migration>> = catching {
       ds.connection.use { conn ->
          val database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(JdbcConnection(conn))
          // Liquibase is AutoCloseable. Without .use it leaks the database/executor resources

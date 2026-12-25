@@ -5,6 +5,7 @@ import com.amazonaws.services.sqs.AmazonSQSClient
 import com.amazonaws.services.sqs.model.GetQueueUrlResult
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.flatMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -24,15 +25,15 @@ class SQSQueueHealthCheck(
       // try/finally to guarantee the client is closed even on cancellation.
       return try {
          runInterruptible(Dispatchers.IO) {
-            runCatching { client.getQueueUrl(queue) }
+            catching { client.getQueueUrl(queue) }
          }
       } finally {
-         runCatching { client.shutdown() }
+         catching { client.shutdown() }
       }
    }
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching { createClient() }
+      return catching { createClient() }
          .flatMap { use(it) }
          .fold(
             { HealthCheckResult.healthy("SQS queue access confirmed $queue") },

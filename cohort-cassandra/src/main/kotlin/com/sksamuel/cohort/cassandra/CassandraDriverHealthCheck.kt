@@ -4,6 +4,7 @@ import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
 import com.datastax.oss.driver.api.core.CqlSession
 import com.datastax.oss.driver.api.core.metadata.NodeState
+import com.sksamuel.tabby.results.catching
 
 class CassandraDriverHealthCheck(
    private val session: CqlSession,
@@ -11,7 +12,7 @@ class CassandraDriverHealthCheck(
 ) : HealthCheck {
 
    override suspend fun check(): HealthCheckResult =
-      runCatching { session.metadata.nodes.values }.fold(
+      catching { session.metadata.nodes.values }.fold(
          onSuccess = { nodes ->
             // Distinguish three cases:
             //  - no metadata yet (startup race / metadata reset) — the driver hasn't received

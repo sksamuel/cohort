@@ -28,7 +28,8 @@ class MongoConnectionHealthCheckTest : FunSpec({
 
    test("mongo health check should fail if cannot connect") {
       val client = MongoClients.create("mongodb://localhost:11111")
-      MongoConnectionHealthCheck(client).check().message.shouldBe("Could not connect to mongo instance")
+      // Server selection (30s default) outlasts the check's 5s timeout.
+      MongoConnectionHealthCheck(client).check().message.shouldBe("Could not connect to mongo instance (timed out)")
    }
 
    test("mongo coroutine health check should connect to mongo") {

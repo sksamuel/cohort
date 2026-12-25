@@ -1,5 +1,6 @@
 package com.sksamuel.cohort.jvm
 
+import com.sksamuel.tabby.results.catching
 import java.lang.management.ManagementFactory
 
 // JVM args commonly carry secrets passed via `-D` flags
@@ -35,7 +36,7 @@ internal fun redactVmArg(arg: String): String {
   return arg
 }
 
-fun getJvmDetails(): Result<Jvm> = runCatching {
+fun getJvmDetails(): Result<Jvm> = catching {
   val bean = ManagementFactory.getRuntimeMXBean()
   Jvm(
     name = bean.name,

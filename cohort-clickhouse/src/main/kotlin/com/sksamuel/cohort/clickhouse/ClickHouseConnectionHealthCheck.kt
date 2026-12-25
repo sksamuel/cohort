@@ -3,6 +3,7 @@ package com.sksamuel.cohort.clickhouse
 import com.clickhouse.client.api.Client
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
@@ -18,7 +19,7 @@ class ClickHouseConnectionHealthCheck(
    override val name: String = "clickhouse",
 ) : HealthCheck {
 
-   override suspend fun check(): HealthCheckResult = runCatching {
+   override suspend fun check(): HealthCheckResult = catching {
       runInterruptible(Dispatchers.IO) {
          client.ping()
       }

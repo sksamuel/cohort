@@ -2,7 +2,7 @@ package com.sksamuel.cohort.pulsar
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
-import kotlinx.coroutines.CancellationException
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import org.apache.pulsar.client.admin.PulsarAdmin
@@ -21,7 +21,7 @@ class PulsarHealthCheck(
    }
 
    override suspend fun check(): HealthCheckResult {
-      return try {
+      return catching {
          val clusters = runInterruptible(Dispatchers.IO) {
             client.clusters().getClusters()
          }
@@ -31,9 +31,7 @@ class PulsarHealthCheck(
             HealthCheckResult.unhealthy("Pulsar reachable but reports no clusters", null)
          else
             HealthCheckResult.healthy("Connected to Pulsar; clusters=${clusters.joinToString(",")}")
-      } catch (c: CancellationException) {
-         throw c
-      } catch (t: Throwable) {
+      }.getOrElse { t ->
          HealthCheckResult.unhealthy("Could not connect to Pulsar", t)
       }
    }

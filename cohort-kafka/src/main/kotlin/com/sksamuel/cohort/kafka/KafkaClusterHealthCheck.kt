@@ -2,6 +2,7 @@ package com.sksamuel.cohort.kafka
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.future.await
 import org.apache.kafka.clients.admin.Admin
@@ -16,7 +17,7 @@ class KafkaClusterHealthCheck(
 ) : HealthCheck {
 
    override suspend fun check(): HealthCheckResult {
-      return try {
+      return catching {
          val clusterResult = admin.describeCluster()
          val controller = clusterResult.controller().toCompletionStage().await()
          val nodes = clusterResult.nodes().toCompletionStage().await()
@@ -26,11 +27,7 @@ class KafkaClusterHealthCheck(
             controller == null -> HealthCheckResult.unhealthy("Kafka cluster returned without controller", null)
             else -> HealthCheckResult.healthy("Connected to kafka cluster with controller ${controller.host()} and ${nodes.size} node(s)")
          }
-      } catch (c: CancellationException) {
-         // Don't convert parent-scope cancellation (registry shutdown or checkTimeout) into
-         // a fake "could not connect" failure — let it propagate.
-         throw c
-      } catch (t: Throwable) {
+      }.getOrElse { t ->
          HealthCheckResult.unhealthy("Could not connect to kafka cluster", t)
       }
    }

@@ -4,6 +4,7 @@ import com.azure.core.util.BinaryData
 import com.azure.storage.blob.BlobServiceClient
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.flatMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -23,7 +24,7 @@ class AzureBlobWriteContainerHealthCheck(
 
    private suspend fun use(client: BlobServiceClient): Result<Unit> {
       return runInterruptible(Dispatchers.IO) {
-         runCatching {
+         catching {
             val key = "cohort_" + Random.nextInt(0, Integer.MAX_VALUE)
             val blob = client.getBlobContainerClient(containerName).getBlobClient(key)
             try {
@@ -32,14 +33,14 @@ class AzureBlobWriteContainerHealthCheck(
                // Best-effort cleanup. The check's documented purpose is to verify write
                // access; a missing delete permission or a transient cleanup failure should
                // not mask a successful upload as unhealthy. Swallow any delete error here.
-               runCatching { blob.deleteIfExists() }
+               catching { blob.deleteIfExists() }
             }
          }.map { }
       }
    }
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching { createClient() }
+      return catching { createClient() }
          .flatMap { use(it) }
          .fold(
             { HealthCheckResult.healthy("Write operation to container $containerName successful") },

@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.LoggerContext
 import com.sksamuel.cohort.logging.LogManager
 import com.sksamuel.cohort.logging.Logger
+import com.sksamuel.tabby.results.catching
 import org.slf4j.LoggerFactory
 
 object LogbackManager : LogManager {
@@ -21,7 +22,7 @@ object LogbackManager : LogManager {
     }
   }
 
-  override fun set(name: String, level: String) = runCatching {
+  override fun set(name: String, level: String) = catching {
     val context = LoggerFactory.getILoggerFactory() as LoggerContext
     val logger = context.getLogger(name)
     // Level.toLevel(String) defaults to DEBUG on unknown input, which silently lowers the

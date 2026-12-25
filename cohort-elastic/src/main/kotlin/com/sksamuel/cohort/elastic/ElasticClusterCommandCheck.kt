@@ -4,7 +4,7 @@ package com.sksamuel.cohort.elastic
 
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
-import kotlinx.coroutines.CancellationException
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import org.elasticsearch.client.RestHighLevelClient
@@ -22,14 +22,11 @@ class ElasticClusterCommandCheck(
 ) : HealthCheck {
 
   override suspend fun check(): HealthCheckResult {
-    return try {
+    return catching {
       runInterruptible(Dispatchers.IO) {
         command(client)
       }
-    } catch (c: CancellationException) {
-      // Let parent-scope cancellation propagate; runInterruptible may surface it.
-      throw c
-    } catch (t: Throwable) {
+    }.getOrElse { t ->
       HealthCheckResult.unhealthy("Error executing health check against elasticsearch", t)
     }
   }

@@ -3,6 +3,7 @@ package com.sksamuel.cohort.azure.blob
 import com.azure.storage.blob.BlobServiceClient
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.flatMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -21,14 +22,14 @@ class AzureBlobReadContainerHealthCheck(
 
    private suspend fun use(client: BlobServiceClient): Result<Boolean> {
       return runInterruptible(Dispatchers.IO) {
-         runCatching {
+         catching {
             client.getBlobContainerClient(containerName).exists()
          }
       }
    }
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching { createClient() }
+      return catching { createClient() }
          .flatMap { use(it) }
          .fold(
             { exists ->

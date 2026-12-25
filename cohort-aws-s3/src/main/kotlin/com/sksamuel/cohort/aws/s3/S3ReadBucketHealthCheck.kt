@@ -6,6 +6,7 @@ import com.amazonaws.services.s3.model.HeadBucketRequest
 import com.amazonaws.services.s3.model.HeadBucketResult
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.flatMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -25,17 +26,17 @@ class S3ReadBucketHealthCheck(
       // try/finally to guarantee the client is closed even on cancellation.
       return try {
          runInterruptible(Dispatchers.IO) {
-            runCatching {
+            catching {
                client.headBucket(HeadBucketRequest(bucketName))
             }
          }
       } finally {
-         runCatching { client.shutdown() }
+         catching { client.shutdown() }
       }
    }
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching { createClient() }
+      return catching { createClient() }
          .flatMap { use(it) }
          .fold(
             { HealthCheckResult.healthy("Connected to bucket $bucketName") },

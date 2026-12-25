@@ -2,19 +2,20 @@ package com.sksamuel.cohort.hikari
 
 import com.sksamuel.cohort.db.DataSourceInfo
 import com.sksamuel.cohort.db.DataSourceManager
+import com.sksamuel.tabby.results.catching
 import com.zaxxer.hikari.HikariDataSource
 
 class HikariDataSourceManager(private val ds: HikariDataSource) : DataSourceManager {
 
   override fun name(): String = ds.hikariConfigMXBean.poolName
 
-  override fun evict(): Result<Boolean> = runCatching {
+  override fun evict(): Result<Boolean> = catching {
     ds.hikariPoolMXBean.softEvictConnections()
     true
   }
 
   override fun info(): Result<DataSourceInfo> {
-    return runCatching {
+    return catching {
       DataSourceInfo(
         name = ds.hikariConfigMXBean.poolName,
         activeConnections = ds.hikariPoolMXBean.activeConnections,

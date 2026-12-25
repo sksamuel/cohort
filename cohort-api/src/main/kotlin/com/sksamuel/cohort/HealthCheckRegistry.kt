@@ -2,6 +2,7 @@
 
 package com.sksamuel.cohort
 
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.*
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -25,7 +26,8 @@ class HealthCheckRegistry(
    private val dispatcher: CoroutineDispatcher,
 ) : AutoCloseable {
 
-   private val scope = CoroutineScope(dispatcher)
+   // SupervisorJob: a failing child, such as a fatal error report, must not cancel the checks.
+   private val scope = CoroutineScope(dispatcher + SupervisorJob())
    private val scheduler = Executors.newScheduledThreadPool(1, NamedThreadFactory("cohort-healthcheck-scheduler"))
 
    private val checks = ConcurrentHashMap<String, HealthCheck>()
@@ -205,33 +207,43 @@ class HealthCheckRegistry(
 
    private suspend fun run(name: String) {
       val check = checks[name] ?: return
-      try {
-         val result = withTimeout(checkTimeout) {
+      var fatal: Throwable? = null
+      val result = try {
+         withTimeout(checkTimeout) {
             check.check()
-         }
-         notifySubscribers(name, check, result)
-         notifyListeners(name, result)
-         when (result.status) {
-            HealthStatus.Healthy -> success(name, result)
-            HealthStatus.Unhealthy -> failure(name, result)
          }
       } catch (timeout: TimeoutCancellationException) {
          // Distinguish a checkTimeout firing from a generic exception so operators see a
          // clear "timed out after Xs" message instead of "failed due to TimeoutCancellationException".
-         val result = HealthCheckResult.unhealthy("$name timed out after $checkTimeout", timeout)
-         notifySubscribers(name, check, result)
-         notifyListeners(name, result)
-         failure(name, result)
+         HealthCheckResult.unhealthy("$name timed out after $checkTimeout", timeout)
       } catch (cancel: CancellationException) {
          // The enclosing scope was cancelled (e.g. registry.close()). Don't convert this into
          // a fake "unhealthy" status — propagate so structured concurrency works correctly.
          throw cancel
       } catch (t: Throwable) {
-         val result = HealthCheckResult.unhealthy("$name failed due to ${t.javaClass.name}", t)
-         notifySubscribers(name, check, result)
-         notifyListeners(name, result)
-         failure(name, result)
+         if (t.isFatal()) fatal = t
+         HealthCheckResult.unhealthy("$name failed due to ${t.javaClass.name}", t)
       }
+      // Recorded and reported before the callbacks, which may throw or never return.
+      record(name, result)
+      fatal?.let { error ->
+         // A failing child of the supervisor scope goes through the coroutine exception handlers
+         // (ServiceLoader ones included), then the thread's. UNDISPATCHED runs it right here.
+         scope.launch(start = CoroutineStart.UNDISPATCHED) { throw error }
+      }
+      notify(name, check, result)
+   }
+
+   private fun record(name: String, result: HealthCheckResult) {
+      when (result.status) {
+         HealthStatus.Healthy -> success(name, result)
+         HealthStatus.Unhealthy -> failure(name, result)
+      }
+   }
+
+   private suspend fun notify(name: String, check: HealthCheck, result: HealthCheckResult) {
+      notifySubscribers(name, check, result)
+      notifyListeners(name, result)
    }
 
    private fun success(name: String, result: HealthCheckResult) {
@@ -295,7 +307,7 @@ class HealthCheckRegistry(
 
    private suspend fun notifySubscribers(name: String, check: HealthCheck, result: HealthCheckResult) {
       subscribers.forEach {
-         runCatching {
+         catching {
             it.invoke(name, check, result)
          }.onFailure { logger.warn("Error notifying subscriber of health check $name", it) }
       }
@@ -303,7 +315,7 @@ class HealthCheckRegistry(
 
    private fun notifyListeners(name: String, result: HealthCheckResult) {
       listeners.forEach {
-         runCatching {
+         catching {
             it.invoked(name, result)
          }.onFailure { logger.warn("Error notifying listener of health check '$name'", it) }
       }
@@ -313,7 +325,7 @@ class HealthCheckRegistry(
       // Deregister the shutdown hook so a manually-closed registry can be GC'd. If close() was
       // invoked from inside the hook, removeShutdownHook throws IllegalStateException because
       // shutdown is in progress — tolerate that.
-      runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
+      catching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
       // Order matters: stop the scheduler first so no NEW launches happen, then cancel the
       // scope and wait for in-flight coroutines to actually finish. The previous order ran
       // `scope.cancel()` then `scheduler.shutdown()`, leaving a window where a scheduler tick
@@ -322,21 +334,28 @@ class HealthCheckRegistry(
       // HTTP requests on Dispatchers.IO) was still running, racing with the caller's own
       // resource teardown.
       scheduler.shutdown()
-      val schedulerTerminated = runCatching {
-         scheduler.awaitTermination(5, TimeUnit.SECONDS)
-      }.getOrDefault(false)
-      if (!schedulerTerminated) logger.warn("Cohort scheduler did not terminate within 5s of close()")
-      // Cancel and join in-flight coroutines so the caller can rely on close() being a barrier.
-      // Bounded by 5s so a misbehaved check can't hang the JVM forever.
-      runCatching {
+      val job = scope.coroutineContext.job
+      try {
+         val schedulerTerminated = scheduler.awaitTermination(5, TimeUnit.SECONDS)
+         if (!schedulerTerminated) logger.warn("Cohort scheduler did not terminate within 5s of close()")
+         // Cancel and join in-flight coroutines so the caller can rely on close() being a barrier.
+         // Bounded by 5s so a misbehaved check can't hang the JVM forever.
          runBlocking {
             withTimeoutOrNull(5_000) {
-               scope.coroutineContext.job.cancelAndJoin()
+               job.cancelAndJoin()
             } ?: logger.warn("Cohort registry coroutines did not terminate within 5s of close()")
          }
+      } finally {
+         // An interrupted wait must still cancel the checks.
+         job.cancel()
       }
    }
 }
+
+// The errors tabby's catching rethrows, other than cancellation, which run() handles first.
+@Suppress("DEPRECATION")
+private fun Throwable.isFatal(): Boolean =
+   this is VirtualMachineError || this is ThreadDeath || this is LinkageError || this is InterruptedException
 
 @Deprecated("Use the new Listener interface with more callbacks. Deprecated in 2.3.0")
 fun interface Subscriber {

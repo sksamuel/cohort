@@ -5,6 +5,7 @@ import co.elastic.clients.elasticsearch.core.CountRequest
 import co.elastic.clients.elasticsearch._types.ElasticsearchException
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
@@ -23,7 +24,7 @@ class ElasticIndexHealthCheck(
 ) : HealthCheck {
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching {
+      return catching {
          runInterruptible(Dispatchers.IO) {
             val count = client.count(CountRequest.Builder().index(index).build())
             if (count.count() == 0L && failIfEmpty) {

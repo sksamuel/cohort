@@ -4,6 +4,7 @@ import com.amazonaws.services.s3.AmazonS3
 import com.amazonaws.services.s3.AmazonS3Client
 import com.sksamuel.cohort.HealthCheck
 import com.sksamuel.cohort.HealthCheckResult
+import com.sksamuel.tabby.results.catching
 import com.sksamuel.tabby.results.flatMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -24,7 +25,7 @@ class S3WriteBucketHealthCheck(
       // try/finally to guarantee the client is closed even on cancellation.
       return try {
          runInterruptible(Dispatchers.IO) {
-            runCatching {
+            catching {
                val key = "cohort_" + Random.nextInt(0, Integer.MAX_VALUE)
                try {
                   client.putObject(bucketName, key, "test")
@@ -33,17 +34,17 @@ class S3WriteBucketHealthCheck(
                   // access (s3:PutObject); a missing s3:DeleteObject permission or a transient
                   // cleanup failure should not mask a successful put as unhealthy. Swallow
                   // any delete error here.
-                  runCatching { client.deleteObject(bucketName, key) }
+                  catching { client.deleteObject(bucketName, key) }
                }
             }.map { }
          }
       } finally {
-         runCatching { client.shutdown() }
+         catching { client.shutdown() }
       }
    }
 
    override suspend fun check(): HealthCheckResult {
-      return runCatching { createClient() }
+      return catching { createClient() }
          .flatMap { use(it) }
          .fold(
             { HealthCheckResult.healthy("Put operation to bucket $bucketName successful") },
