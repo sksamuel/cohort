@@ -24,6 +24,7 @@ include(
    "cohort-micrometer",
    "cohort-mongo",
    "cohort-pulsar",
+   "cohort-r2dbc",
    "cohort-rabbit",
    "cohort-vertx",
 )
@@ -46,6 +47,11 @@ dependencyResolutionManagement {
 
          val hikari = "7.1.0"
          library("hikari", "com.zaxxer:HikariCP:$hikari")
+
+         library("r2dbc-spi", "io.r2dbc:r2dbc-spi:1.0.0.RELEASE")
+         library("r2dbc-pool", "io.r2dbc:r2dbc-pool:1.0.3.RELEASE")
+         library("r2dbc-h2", "io.r2dbc:r2dbc-h2:1.1.0.RELEASE")
+         library("kotlinx-coroutines-reactive", "org.jetbrains.kotlinx:kotlinx-coroutines-reactive:1.11.0")
 
          val flyway = "13.13.0"
          library("flyway-core", "org.flywaydb:flyway-core:$flyway")
