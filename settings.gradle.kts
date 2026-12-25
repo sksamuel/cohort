@@ -47,7 +47,7 @@ dependencyResolutionManagement {
          val hikari = "7.1.0"
          library("hikari", "com.zaxxer:HikariCP:$hikari")
 
-         val flyway = "13.12.0"
+         val flyway = "13.13.0"
          library("flyway-core", "org.flywaydb:flyway-core:$flyway")
 
          val kafka = "4.3.1"
@@ -62,11 +62,11 @@ dependencyResolutionManagement {
          val jedis = "8.0.2"
          library("jedis", "redis.clients:jedis:$jedis")
 
-         library("rabbitmq", "com.rabbitmq:amqp-client:5.38.0")
+         library("rabbitmq", "com.rabbitmq:amqp-client:5.39.0")
          library("dbcp2", "org.apache.commons:commons-dbcp2:2.14.0")
          library("pulsar-client", "org.apache.pulsar:pulsar-client:4.2.5")
 
-         val mongo = "5.7.0"
+         val mongo = "5.17.0"
          library("mongodb-driver-sync", "org.mongodb:mongodb-driver-sync:$mongo")
          library("mongodb-driver-coroutine", "org.mongodb:mongodb-driver-kotlin-coroutine:$mongo")
 
@@ -83,7 +83,7 @@ dependencyResolutionManagement {
          library("aws-java-sdk-sns", "com.amazonaws:aws-java-sdk-sns:$awssdk")
          library("aws-java-sdk-sqs", "com.amazonaws:aws-java-sdk-sqs:$awssdk")
 
-         library("azure-storage-blob", "com.azure:azure-storage-blob:12.35.0")
+         library("azure-storage-blob", "com.azure:azure-storage-blob:12.37.2")
 
          library("google-cloud-storage", "com.google.cloud:google-cloud-storage:2.82.0")
 
