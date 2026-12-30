@@ -4,6 +4,6 @@ plugins {
 }
 
 dependencies {
-   testImplementation("com.h2database:h2:2.5.252")
+   testImplementation("com.h2database:h2:2.6.260")
    testImplementation(libs.hikari)
 }
